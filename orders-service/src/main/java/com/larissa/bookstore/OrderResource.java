@@ -12,6 +12,7 @@ import java.util.List;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import io.quarkus.logging.Log;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.panache.common.Sort;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -34,6 +35,9 @@ public class OrderResource {
 
     @Inject
     JsonWebToken jwt;
+
+    @Inject
+    MeterRegistry registry;
 
     private boolean isAdmin() {
         return jwt.getGroups().contains("ADMIN");
@@ -85,6 +89,7 @@ public class OrderResource {
             throw e;
         }
 
+        registry.counter("bookstore_orders_placed").increment();
         Log.infof("Pedido %d criado pelo usuário %d", order.id, order.userId);
         return Response.status(Response.Status.CREATED).entity(order).build();
     }
