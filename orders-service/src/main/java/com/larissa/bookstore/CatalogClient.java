@@ -1,10 +1,12 @@
 package com.larissa.bookstore;
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 
 @RegisterRestClient(configKey = "catalog-api", baseUri = "http://localhost:8081")
+@RegisterClientHeaders
 @Path("/books")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)

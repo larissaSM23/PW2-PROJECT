@@ -94,6 +94,7 @@ public class BookResource {
     @PATCH
     @Path("/{id}/stock")
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Book updateStock(@PathParam("id") Long id, StockUpdate update){
         Book book = Book.findById(id);
         if(book == null){

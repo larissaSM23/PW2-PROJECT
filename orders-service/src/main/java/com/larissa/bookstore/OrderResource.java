@@ -1,4 +1,6 @@
 package com.larissa.bookstore;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.faulttolerance.Fallback;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.faulttolerance.Timeout;
@@ -11,6 +13,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import io.quarkus.logging.Log;
 import io.quarkus.panache.common.Sort;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
@@ -29,12 +32,29 @@ public class OrderResource {
     @RestClient
     CatalogClient catalogClient;
 
+    @Inject
+    JsonWebToken jwt;
+
+    private boolean isAdmin() {
+        return jwt.getGroups().contains("ADMIN");
+    }
+
+    private boolean isOwner(Long userId) {
+        return jwt.getSubject().equals(String.valueOf(userId));
+    }
+
     @POST
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Response create(OrderRequest request){
-        if(request.userId() == null || request.items() == null || request.items().isEmpty()){
+        if(request == null || request.userId() == null || request.items() == null || request.items().isEmpty()){
             throw new BadRequestException("O pedido precisa de pelo menos um usuário e um item");
         }
+
+        if (!isAdmin() && !isOwner(request.userId())) {
+            throw new ForbiddenException("Você não pode criar pedidos para outro usuário");
+        }
+
         validateUser(request.userId());
 
         Order order = new Order();
@@ -71,24 +91,36 @@ public class OrderResource {
 
     @GET
     @Path("/{id}")
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Order findById(@PathParam("id") Long id){
         Order order = Order.findById(id);
 
         if(order == null){
             throw new NotFoundException("Pedido não encontrado: " + id);
         }
+
+        if (!isAdmin() && !isOwner(order.userId)) {
+            throw new ForbiddenException("Você não tem permissão para ver este pedido");
+        }
+
         return order;
     }
 
     @GET
     @Path("/user/{userId}")
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public List<Order> listByUser(@PathParam("userId") Long userId){
+        if (!isAdmin() && !isOwner(userId)) {
+            throw new ForbiddenException("Você não tem permissão para ver os pedidos de outro usuário");
+        }
+
         return Order.list("userId", Sort.by("createdAt").descending(), userId);
     }
 
     @PUT
     @Path("/{id}/status")
     @Transactional
+    @RolesAllowed("ADMIN")
     public Order updateStatus(@PathParam("id") Long id, StatusUpdate update) {
         Order order = Order.findById(id);
         if (order == null) {
@@ -115,12 +147,17 @@ public class OrderResource {
     @POST
     @Path("/{id}/cancel")
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Order cancel(@PathParam("id") Long id) {
         Order order = Order.findById(id);
         if (order == null) {
             throw new NotFoundException("Pedido não encontrado: " + id);
         }
     
+        if (!isAdmin() && !isOwner(order.userId)) {
+            throw new ForbiddenException("Você não tem permissão para cancelar este pedido");
+        }
+
         if (!order.status.canChangeTo(OrderStatus.CANCELLED)) {
             throw new WebApplicationException("O pedido não pode ser cancelado enquanto status for " + order.status,Response.Status.CONFLICT);
         }
@@ -137,18 +174,23 @@ public class OrderResource {
     @POST
     @Path("/{id}/pay")
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Order pay(@PathParam("id") Long id, PaymentRequest request) {
         Order order = Order.findById(id);
         if (order == null) {
             throw new NotFoundException("Pedido não encontrado: " + id);
         }
     
+        if (!isAdmin() && !isOwner(order.userId)) {
+            throw new ForbiddenException("Você não tem permissão para pagar este pedido");
+        }
+
         if (request == null || request.method() == null || !List.of("PIX", "CARTAO_CREDITO", "BOLETO").contains(request.method())) {
             throw new BadRequestException("O método de pagamento precisa ser PIX, CARTAO_CREDITO ou BOLETO");
         }
     
         if (!order.status.canChangeTo(OrderStatus.PAID)) {
-            throw new WebApplicationException("O pedido não pode ser pago qundo status é " + order.status, Response.Status.CONFLICT);
+            throw new WebApplicationException("O pedido não pode ser pago quando status é " + order.status, Response.Status.CONFLICT);
         }
         
         order.status = OrderStatus.PAID;
@@ -210,7 +252,7 @@ public class OrderResource {
 
     void stockUnavailable(Long bookId, int delta) {
         Log.errorf("catalog-service indisponível durante a atualização do estoque do livro %d", bookId);
-        throw new WebApplicationException("catalog-service ind isponível, tente novamente mais tarde", Response.Status.SERVICE_UNAVAILABLE);
+        throw new WebApplicationException("catalog-service indisponível, tente novamente mais tarde", Response.Status.SERVICE_UNAVAILABLE);
     }
 
     private void restoreStock(List<OrderRequest.Item> reserved){
