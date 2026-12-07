@@ -1,5 +1,7 @@
 import java.util.List;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import jakarta.inject.Inject;
 import io.quarkus.logging.Log;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.annotation.security.RolesAllowed;
@@ -12,9 +14,24 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class UserResource {
+    @Inject
+    JsonWebToken jwt;
+
+    private boolean isAdmin() {
+        return jwt.getGroups().contains("ADMIN");
+    }
+
+    private boolean isOwner(Long userId) {
+        return jwt.getSubject().equals(String.valueOf(userId));
+    }
+
     @POST
     @Transactional
     public Response create(UserRequest request){
+        if (request == null || request.name() == null || request.name().isBlank() || request.email() == null || request.email().isBlank() || request.password() == null || request.password().isBlank()) {
+            throw new BadRequestException("Nome, e-mail e senha são obrigatórios");
+        }
+
         if(User.count("email", request.email()) > 0){
             throw new WebApplicationException("Email já registrado", Response.Status.CONFLICT);
         }
@@ -38,6 +55,11 @@ public class UserResource {
         if(user == null){
             throw new NotFoundException("Usuário não encontrado: " + id);
         }
+
+        if (!isAdmin() && !isOwner(id)) {
+            throw new ForbiddenException("Você não tem permissão para acessar este usuário");
+        }
+
         return toResponse(user);
     }
 
@@ -49,6 +71,18 @@ public class UserResource {
         User user = User.findById(id);
         if(user == null){
             throw new NotFoundException("Usuário não encontrado: " + id);
+        }
+
+        if (!isAdmin() && !isOwner(id)) {
+            throw new ForbiddenException("Você não tem permissão para acessar este usuário");
+        }
+
+        if (request == null || request.name() == null || request.name().isBlank() || request.email() == null || request.email().isBlank()) {
+            throw new BadRequestException("Nome e e-mail são obrigatórios");
+        }
+
+        if (!user.email.equals(request.email()) && User.count("email", request.email()) > 0) {
+            throw new WebApplicationException("Email já registrado", Response.Status.CONFLICT);
         }
 
         user.name = request.name();
@@ -65,6 +99,14 @@ public class UserResource {
             throw new NotFoundException("Usuário não encontrado: " + id);
         }
 
+        if (!isAdmin() && !isOwner(id)) {
+            throw new ForbiddenException("Você não tem permissão para acessar este usuário");
+        }
+
+        if (address == null || address.street == null || address.street.isBlank() || address.city == null || address.city.isBlank() || address.state == null || address.state.isBlank() || address.zipCode == null || address.zipCode.isBlank()) {
+            throw new BadRequestException("Rua, cidade, estado e CEP são obrigatórios");
+        }
+
         address.userId = id;
         address.persist();
 
@@ -78,6 +120,10 @@ public class UserResource {
     public List<Address> listAddresses(@PathParam("id") Long id){
         if(User.findById(id) == null){
             throw new NotFoundException("Usuário não encontrado: " + id);
+        }
+
+        if (!isAdmin() && !isOwner(id)) {
+            throw new ForbiddenException("Você não tem permissão para acessar este usuário");
         }
 
         return Address.list("userId", id);

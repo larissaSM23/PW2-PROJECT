@@ -14,23 +14,25 @@ public class BookResource {
     @POST
     @Transactional
     @RolesAllowed("ADMIN")
-    public Book create(Book book){
+    public Book create(Book book) {
+        validate(book);
         book.persist();
         Log.infof("Livro criado: id=%d, título=%s", book.id, book.getTitle());
         return book;
     }
 
     @GET
-    public List<Book> list(@QueryParam ("title") String title, @QueryParam ("author") String author, @QueryParam ("category") String category){
-        if(category != null){
+    public List<Book> list(@QueryParam("title") String title, @QueryParam("author") String author,
+            @QueryParam("category") String category) {
+        if (category != null) {
             return Book.list("category", category);
         }
 
-        if(title != null){
+        if (title != null) {
             return Book.list("lower(title) like ?1", "%" + title.toLowerCase() + "%");
         }
-        
-        if(author != null){
+
+        if (author != null) {
             return Book.list("lower(author) like ?1", "%" + author.toLowerCase() + "%");
         }
 
@@ -39,9 +41,9 @@ public class BookResource {
 
     @GET
     @Path("/{id}")
-    public Book findById(@PathParam("id") Long id){
+    public Book findById(@PathParam("id") Long id) {
         Book book = Book.findById(id);
-        if(book == null){
+        if (book == null) {
             throw new NotFoundException("Livro não encontrado: " + id);
         }
         return book;
@@ -50,8 +52,8 @@ public class BookResource {
     @GET
     @Path("/low-stock")
     @RolesAllowed("ADMIN")
-    public List<Book> lowStock(@QueryParam("threshold") @DefaultValue("5") int threshold){
-        if(threshold < 0){
+    public List<Book> lowStock(@QueryParam("threshold") @DefaultValue("5") int threshold) {
+        if (threshold < 0) {
             throw new BadRequestException("O limite não deve ser negativo");
         }
         return Book.list("stock <= ?1 order by stock asc", threshold);
@@ -61,11 +63,13 @@ public class BookResource {
     @Path("/{id}")
     @Transactional
     @RolesAllowed("ADMIN")
-    public Book update(@PathParam("id") Long id, Book newData){
+    public Book update(@PathParam("id") Long id, Book newData) {
         Book book = Book.findById(id);
-        if(book == null){
+        if (book == null) {
             throw new NotFoundException("Livro não encontrado: " + id);
         }
+
+        validate(newData);
 
         book.setTitle(newData.getTitle());
         book.setAuthor(newData.getAuthor());
@@ -82,9 +86,9 @@ public class BookResource {
     @Path("/{id}")
     @Transactional
     @RolesAllowed("ADMIN")
-    public void delete(@PathParam("id") Long id){
+    public void delete(@PathParam("id") Long id) {
         boolean deleted = Book.deleteById(id);
-        if(!deleted){
+        if (!deleted) {
             throw new NotFoundException("Livro não encontrado: " + id);
         }
 
@@ -94,21 +98,52 @@ public class BookResource {
     @PATCH
     @Path("/{id}/stock")
     @Transactional
-    @RolesAllowed({"CUSTOMER", "ADMIN"})
-    public Book updateStock(@PathParam("id") Long id, StockUpdate update){
+    @RolesAllowed({ "CUSTOMER", "ADMIN" })
+    public Book updateStock(@PathParam("id") Long id, StockUpdate update) {
         Book book = Book.findById(id);
-        if(book == null){
+        if (book == null) {
             throw new NotFoundException("Livro não encontrado: " + id);
         }
 
+        if (update == null) {
+            throw new BadRequestException("O campo delta é obrigatório");
+        }
+
         int newStock = book.getStock() + update.delta();
-        if(newStock < 0){
-            Log.warnf("Estoque insuficiente para o livro %d: solicitado %d, disponível %d", id, -update.delta(), book.getStock());
+        if (newStock < 0) {
+            Log.warnf("Estoque insuficiente para o livro %d: solicitado %d, disponível %d", id, -update.delta(),
+                    book.getStock());
             throw new WebApplicationException("Estoque insuficiente", Response.Status.CONFLICT);
         }
 
         book.setStock(newStock);
         Log.infof("O estoque do livro %d mudou em %d, novo estoque %d", id, update.delta(), newStock);
         return book;
+    }
+
+    private void validate(Book book) {
+        if (book == null) {
+            throw new BadRequestException("Os dados do livro são obrigatórios");
+        }
+
+        if (book.getTitle() == null || book.getTitle().isBlank()) {
+            throw new BadRequestException("O título é obrigatório");
+        }
+
+        if (book.getAuthor() == null || book.getAuthor().isBlank()) {
+            throw new BadRequestException("O autor é obrigatório");
+        }
+
+        if (book.getCategory() == null || book.getCategory().isBlank()) {
+            throw new BadRequestException("A categoria é obrigatória");
+        }
+
+        if (book.getPrice() <= 0) {
+            throw new BadRequestException("O preço precisa ser maior que 0");
+        }
+
+        if (book.getStock() < 0) {
+            throw new BadRequestException("O estoque não pode ser negativo");
+        }
     }
 }
