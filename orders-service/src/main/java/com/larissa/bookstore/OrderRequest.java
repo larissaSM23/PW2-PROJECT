@@ -1,3 +1,4 @@
+package com.larissa.bookstore;
 import java.util.List;
 
 public record OrderRequest(Long userId, List<Item> items){

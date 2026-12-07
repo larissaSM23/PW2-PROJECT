@@ -1,3 +1,8 @@
+package com.larissa.bookstore;
+import org.eclipse.microprofile.faulttolerance.Fallback;
+import org.eclipse.microprofile.faulttolerance.Retry;
+import org.eclipse.microprofile.faulttolerance.Timeout;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +49,7 @@ public class OrderResource {
                     throw new BadRequestException("A quantidade precisa ser maior que 0");
                 }
                 CatalogClient.BookDto book = findBook(item.bookId());
-                reserveStock(item.bookId(), item.quantity());
+                changeStock(item.bookId(), -item.quantity());
                 reserved.add(item);
 
                 OrderItem orderItem = new OrderItem();
@@ -121,7 +126,7 @@ public class OrderResource {
         }
     
         for (OrderItem item : order.items) {
-            catalogClient.updateStock(item.bookId, new CatalogClient.StockUpdate(item.quantity));
+            changeStock(item.bookId, item.quantity);
         }
         
         order.status = OrderStatus.CANCELLED;
@@ -129,18 +134,29 @@ public class OrderResource {
         return order;
     }
 
-    private void validateUser(Long userId){
-        try{
+    @Retry(maxRetries = 2, delay = 200, abortOn = WebApplicationException.class)
+    @Timeout(2000)
+    @Fallback(fallbackMethod = "usersUnavailable", skipOn = WebApplicationException.class)
+    void validateUser(Long userId) {
+        try {
             usersClient.findById(userId);
-        }catch(WebApplicationException e){
-            if(e.getResponse().getStatus() == 404){
+        } catch (WebApplicationException e) {
+            if (e.getResponse().getStatus() == 404) {
                 throw new NotFoundException("Usuário não encontrado: " + userId);
             }
             throw e;
         }
     }
 
-    private CatalogClient.BookDto findBook(Long bookId) {
+    void usersUnavailable(Long userId) {
+        Log.errorf("users-service indisponível durante a validação do usuário %d", userId);
+        throw new WebApplicationException("users-service está indisponível, tente novamente mais tarde", Response.Status.SERVICE_UNAVAILABLE);
+    }
+
+    @Retry(maxRetries = 2, delay = 200, abortOn = WebApplicationException.class)
+    @Timeout(2000)
+    @Fallback(fallbackMethod = "catalogUnavailable", skipOn = WebApplicationException.class)
+    CatalogClient.BookDto findBook(Long bookId) {
         try {
             return catalogClient.findById(bookId);
         } catch (WebApplicationException e) {
@@ -151,15 +167,27 @@ public class OrderResource {
         }
     }
 
-    private void reserveStock(Long bookId, int quantity){
-        try{
-            catalogClient.updateStock(bookId, new CatalogClient.StockUpdate(-quantity));
-        }catch (WebApplicationException e){
-            if(e.getResponse().getStatus() == 409){
-                throw new WebApplicationException("Estoque insuficiente deste livro: " + bookId, Response.Status.CONFLICT);
+    CatalogClient.BookDto catalogUnavailable(Long bookId) {
+        Log.errorf("catalog-service indisponível durante a leitura de um livro %d", bookId);
+        throw new WebApplicationException("catalog-service está indisponível, tente novamente mais tarde", Response.Status.SERVICE_UNAVAILABLE);
+    }
+
+    @Timeout(2000)
+    @Fallback(fallbackMethod = "stockUnavailable", skipOn = WebApplicationException.class)
+    void changeStock(Long bookId, int delta) {
+        try {
+            catalogClient.updateStock(bookId, new CatalogClient.StockUpdate(delta));
+        } catch (WebApplicationException e) {
+            if (e.getResponse().getStatus() == 409) {
+                throw new WebApplicationException("Estoque insuficiente para o livro " + bookId, Response.Status.CONFLICT);
             }
             throw e;
         }
+    }
+
+    void stockUnavailable(Long bookId, int delta) {
+        Log.errorf("catalog-service indisponível durante a atualização do estoque do livro %d", bookId);
+        throw new WebApplicationException("catalog-service ind isponível, tente novamente mais tarde", Response.Status.SERVICE_UNAVAILABLE);
     }
 
     private void restoreStock(List<OrderRequest.Item> reserved){

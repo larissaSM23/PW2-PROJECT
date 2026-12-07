@@ -1,3 +1,4 @@
+package com.larissa.bookstore;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import jakarta.ws.rs.*;
