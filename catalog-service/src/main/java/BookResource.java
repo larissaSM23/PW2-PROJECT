@@ -1,5 +1,6 @@
 import java.util.List;
 
+import jakarta.annotation.security.RolesAllowed;
 import io.quarkus.logging.Log;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
@@ -12,6 +13,7 @@ import jakarta.ws.rs.core.Response;
 public class BookResource {
     @POST
     @Transactional
+    @RolesAllowed("ADMIN")
     public Book create(Book book){
         book.persist();
         Log.infof("Livro criado: id=%d, título=%s", book.id, book.getTitle());
@@ -47,6 +49,7 @@ public class BookResource {
 
     @GET
     @Path("/low-stock")
+    @RolesAllowed("ADMIN")
     public List<Book> lowStock(@QueryParam("threshold") @DefaultValue("5") int threshold){
         if(threshold < 0){
             throw new BadRequestException("O limite não deve ser negativo");
@@ -57,6 +60,7 @@ public class BookResource {
     @PUT
     @Path("/{id}")
     @Transactional
+    @RolesAllowed("ADMIN")
     public Book update(@PathParam("id") Long id, Book newData){
         Book book = Book.findById(id);
         if(book == null){
@@ -77,6 +81,7 @@ public class BookResource {
     @DELETE
     @Path("/{id}")
     @Transactional
+    @RolesAllowed("ADMIN")
     public void delete(@PathParam("id") Long id){
         boolean deleted = Book.deleteById(id);
         if(!deleted){
