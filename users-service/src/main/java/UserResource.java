@@ -2,6 +2,7 @@ import java.util.List;
 
 import io.quarkus.logging.Log;
 import io.quarkus.elytron.security.common.BcryptUtil;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -31,6 +32,7 @@ public class UserResource {
 
     @GET
     @Path("/{id}")
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public UserResponse findById(@PathParam("id") Long id){
         User user = User.findById(id);
         if(user == null){
@@ -42,6 +44,7 @@ public class UserResource {
     @PUT
     @Path("/{id}")
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public UserResponse update(@PathParam("id") Long id, UserRequest request){
         User user = User.findById(id);
         if(user == null){
@@ -56,6 +59,7 @@ public class UserResource {
     @POST
     @Path("/{id}/addresses")
     @Transactional
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public Response addAddress(@PathParam("id") Long id, Address address){
         if(User.findById(id) == null){
             throw new NotFoundException("Usuário não encontrado: " + id);
@@ -70,6 +74,7 @@ public class UserResource {
 
     @GET
     @Path("/{id}/addresses")
+    @RolesAllowed({"CUSTOMER", "ADMIN"})
     public List<Address> listAddresses(@PathParam("id") Long id){
         if(User.findById(id) == null){
             throw new NotFoundException("Usuário não encontrado: " + id);
