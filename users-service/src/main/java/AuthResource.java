@@ -1,0 +1,21 @@
+import io.quarkus.elytron.security.common.BcryptUtil;
+import io.smallrye.jwt.build.Jwt;
+import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+@Path("/login")
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+public class AuthResource {
+    @POST
+    public LoginResponse login(LoginRequest request){
+        User user = User.find("email", request.email()).firstResult();
+        if(user == null || !BcryptUtil.matches(request.password(), user.passwordHash)){
+            throw new WebApplicationException("Email ou senha inválidos", Response.Status.UNAUTHORIZED); 
+        }
+
+        String token = Jwt.issuer("bookstore-users").upn(user.email).subject(String.valueOf(user.id)).groups(user.role).expiresIn(7200).sign();
+        return new LoginResponse(token);
+    }
+}
