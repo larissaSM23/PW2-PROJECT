@@ -2,6 +2,8 @@
 
 Projeto final da disciplina de Programação Web 2. E-commerce de livros em que o cliente busca livros, compra e acompanha os seus pedidos. O administrador gerencia o catálogo, o estoque e o andamento dos pedidos.
 
+📄 [Proposta do projeto atualizada](docs/Proposta_Projeto_Final_Larissa_Martins.pdf)
+
 O backend foi feito em **Java com Quarkus** e dividido em três microsserviços independentes. Cada serviço tem o seu próprio banco de dados, e eles se comunicam via **MicroProfile REST Client**.
 
 ## Arquitetura
