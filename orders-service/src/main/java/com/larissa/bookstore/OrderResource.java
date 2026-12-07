@@ -99,8 +99,8 @@ public class OrderResource {
             throw new BadRequestException("O status é obrigatório");
         }
     
-        if (update.status() == OrderStatus.CANCELLED) {
-            throw new BadRequestException("Use POST /orders/{id}/cancel para cancelar um pedido");
+        if (update.status() == OrderStatus.CANCELLED || update.status() == OrderStatus.PAID) {
+            throw new BadRequestException("Use POST /orders/{id}/cancel ou POST /orders/{id}/pay");
         }
     
         if (!order.status.canChangeTo(update.status())) {
@@ -131,6 +131,29 @@ public class OrderResource {
         
         order.status = OrderStatus.CANCELLED;
         Log.infof("Pedido %d cancelado", order.id);
+        return order;
+    }
+
+    @POST
+    @Path("/{id}/pay")
+    @Transactional
+    public Order pay(@PathParam("id") Long id, PaymentRequest request) {
+        Order order = Order.findById(id);
+        if (order == null) {
+            throw new NotFoundException("Pedido não encontrado: " + id);
+        }
+    
+        if (request == null || request.method() == null || !List.of("PIX", "CARTAO_CREDITO", "BOLETO").contains(request.method())) {
+            throw new BadRequestException("O método de pagamento precisa ser PIX, CARTAO_CREDITO ou BOLETO");
+        }
+    
+        if (!order.status.canChangeTo(OrderStatus.PAID)) {
+            throw new WebApplicationException("O pedido não pode ser pago qundo status é " + order.status, Response.Status.CONFLICT);
+        }
+        
+        order.status = OrderStatus.PAID;
+        order.paymentMethod = request.method();
+        Log.infof("Pedido %d pago com %s", order.id, order.paymentMethod);
         return order;
     }
 

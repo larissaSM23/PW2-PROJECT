@@ -10,6 +10,7 @@ import jakarta.persistence.*;
 @Table(name = "orders")
 public class Order extends PanacheEntity{
     public Long userId;
+    public String paymentMethod;
 
     @Enumerated(EnumType.STRING)
     public OrderStatus status;

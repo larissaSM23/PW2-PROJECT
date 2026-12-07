@@ -43,6 +43,15 @@ public class BookResource {
         return book;
     }
 
+    @GET
+    @Path("/low-stock")
+    public List<Book> lowStock(@QueryParam("threshold") @DefaultValue("5") int threshold){
+        if(threshold < 0){
+            throw new BadRequestException("O limite não deve ser negativo");
+        }
+        return Book.list("stock <= ?1 order by stock asc", threshold);
+    }
+
     @PUT
     @Path("/{id}")
     @Transactional
