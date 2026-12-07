@@ -81,6 +81,54 @@ public class OrderResource {
         return Order.list("userId", Sort.by("createdAt").descending(), userId);
     }
 
+    @PUT
+    @Path("/{id}/status")
+    @Transactional
+    public Order updateStatus(@PathParam("id") Long id, StatusUpdate update) {
+        Order order = Order.findById(id);
+        if (order == null) {
+            throw new NotFoundException("Pedido não encontrado: " + id);
+        }
+        
+        if (update.status() == null) {
+            throw new BadRequestException("O status é obrigatório");
+        }
+    
+        if (update.status() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Use POST /orders/{id}/cancel para cancelar um pedido");
+        }
+    
+        if (!order.status.canChangeTo(update.status())) {
+            throw new WebApplicationException("Mudança de status inválida: " + order.status + " -> " + update.status(),Response.Status.CONFLICT);
+        }
+        
+        order.status = update.status();
+        Log.infof("Status do pedido %d alterado para %s", order.id, order.status);
+        return order;
+    }
+
+    @POST
+    @Path("/{id}/cancel")
+    @Transactional
+    public Order cancel(@PathParam("id") Long id) {
+        Order order = Order.findById(id);
+        if (order == null) {
+            throw new NotFoundException("Pedido não encontrado: " + id);
+        }
+    
+        if (!order.status.canChangeTo(OrderStatus.CANCELLED)) {
+            throw new WebApplicationException("O pedido não pode ser cancelado enquanto status for " + order.status,Response.Status.CONFLICT);
+        }
+    
+        for (OrderItem item : order.items) {
+            catalogClient.updateStock(item.bookId, new CatalogClient.StockUpdate(item.quantity));
+        }
+        
+        order.status = OrderStatus.CANCELLED;
+        Log.infof("Pedido %d cancelado", order.id);
+        return order;
+    }
+
     private void validateUser(Long userId){
         try{
             usersClient.findById(userId);

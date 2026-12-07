@@ -1,0 +1,1 @@
+public record StatusUpdate(OrderStatus status) {}
