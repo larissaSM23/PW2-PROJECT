@@ -1,5 +1,6 @@
 import java.util.List;
 
+import io.quarkus.logging.Log;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
@@ -23,6 +24,8 @@ public class UserResource {
         user.passwordHash = BcryptUtil.bcryptHash(request.password());
         user.role = "CUSTOMER";
         user.persist();
+
+        Log.infof("Usuário criado: id=%d", user.id);
         return Response.status(Response.Status.CREATED).entity(toResponse(user)).build();
     }
 
@@ -60,6 +63,8 @@ public class UserResource {
 
         address.userId = id;
         address.persist();
+
+        Log.infof("Endereço adicionado ao usuário %d", id);
         return Response.status(Response.Status.CREATED).entity(address).build();
     }
 

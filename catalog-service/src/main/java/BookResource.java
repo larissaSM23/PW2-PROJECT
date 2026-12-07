@@ -1,5 +1,6 @@
 import java.util.List;
 
+import io.quarkus.logging.Log;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -13,6 +14,7 @@ public class BookResource {
     @Transactional
     public Book create(Book book){
         book.persist();
+        Log.infof("Livro criado: id=%d, título=%s", book.id, book.getTitle());
         return book;
     }
 
@@ -67,6 +69,8 @@ public class BookResource {
         book.setCategory(newData.getCategory());
         book.setPrice(newData.getPrice());
         book.setStock(newData.getStock());
+
+        Log.infof("Livro %d atualizado", book.id);
         return book;
     }
 
@@ -78,6 +82,8 @@ public class BookResource {
         if(!deleted){
             throw new NotFoundException("Livro não encontrado: " + id);
         }
+
+        Log.infof("Livro %d apagado", id);
     }
 
     @PATCH
@@ -91,10 +97,12 @@ public class BookResource {
 
         int newStock = book.getStock() + update.delta();
         if(newStock < 0){
+            Log.warnf("Estoque insuficiente para o livro %d: solicitado %d, disponível %d", id, -update.delta(), book.getStock());
             throw new WebApplicationException("Estoque insuficiente", Response.Status.CONFLICT);
         }
 
         book.setStock(newStock);
+        Log.infof("O estoque do livro %d mudou em %d, novo estoque %d", id, update.delta(), newStock);
         return book;
     }
 }
