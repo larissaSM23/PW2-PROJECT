@@ -14,11 +14,11 @@ public class BookResource {
     @POST
     @Transactional
     @RolesAllowed("ADMIN")
-    public Book create(Book book) {
+    public Response create(Book book) {
         validate(book);
         book.persist();
         Log.infof("Livro criado: id=%d, título=%s", book.id, book.getTitle());
-        return book;
+        return Response.status(Response.Status.CREATED).entity(book).build();
     }
 
     @GET
@@ -98,7 +98,7 @@ public class BookResource {
     @PATCH
     @Path("/{id}/stock")
     @Transactional
-    @RolesAllowed({ "CUSTOMER", "ADMIN" })
+    @RolesAllowed({ "SERVICE", "ADMIN" })
     public Book updateStock(@PathParam("id") Long id, StockUpdate update) {
         Book book = Book.findById(id);
         if (book == null) {

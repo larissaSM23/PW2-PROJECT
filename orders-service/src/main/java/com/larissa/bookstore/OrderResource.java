@@ -132,7 +132,7 @@ public class OrderResource {
             throw new NotFoundException("Pedido não encontrado: " + id);
         }
         
-        if (update.status() == null) {
+        if (update == null || update.status() == null) {
             throw new BadRequestException("O status é obrigatório");
         }
     

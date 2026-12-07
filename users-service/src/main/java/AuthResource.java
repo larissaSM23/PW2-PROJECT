@@ -11,6 +11,10 @@ import jakarta.ws.rs.core.Response;
 public class AuthResource {
     @POST
     public LoginResponse login(LoginRequest request){
+        if (request == null || request.email() == null || request.password() == null) {
+            throw new BadRequestException("Email e senha são obrigatórios");
+        }
+
         User user = User.find("email", request.email()).firstResult();
         if(user == null || !BcryptUtil.matches(request.password(), user.passwordHash)){
             Log.warn("Tentativa de login mal sucedida");
